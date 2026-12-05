@@ -4,7 +4,7 @@
   "feeds": [
     {
       "id": "preview",
-      "manifestRef": "https://raw.githubusercontent.com/alex-de-haas/game-guide/c8195c361aee23a236388d0d5f7798de7b7c9a97/manifest.preview.json",
+      "manifestRef": "https://raw.githubusercontent.com/alex-de-haas/game-guide/33313ae9712ae21d86644a54fa82253634eca5c4/manifest.preview.json",
       "default": true
     }
   ]
