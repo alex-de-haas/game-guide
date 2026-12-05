@@ -1,0 +1,11 @@
+{
+  "schemaVersion": "app-feeds.0.1",
+  "appId": "com.haas.game-guide",
+  "feeds": [
+    {
+      "id": "preview",
+      "manifestRef": "https://raw.githubusercontent.com/alex-de-haas/game-guide/c8195c361aee23a236388d0d5f7798de7b7c9a97/manifest.preview.json",
+      "default": true
+    }
+  ]
+}
