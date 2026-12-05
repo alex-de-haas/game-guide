@@ -1,0 +1,128 @@
+{
+  "schemaVersion": "app.0.1",
+  "id": "com.haas.game-guide",
+  "name": "Game Guide",
+  "version": "0.1.0",
+  "runtimeProfiles": [
+    {
+      "key": "dev",
+      "type": "docker",
+      "development": true,
+      "default": true
+    }
+  ],
+  "defaultRuntime": "dev",
+  "services": [
+    {
+      "key": "web",
+      "runtimes": {
+        "dev": {
+          "type": "docker",
+          "image": {
+            "repository": "node",
+            "tag": "24-bookworm-slim"
+          },
+          "artifact": "source",
+          "sourceMount": {
+            "path": ".",
+            "target": "/workspace",
+            "mode": "ro",
+            "caches": [
+              "node_modules"
+            ]
+          },
+          "workingDirectory": ".",
+          "setup": "npm ci --ignore-scripts --no-audit --no-fund",
+          "command": "node --import tsx --watch server.ts",
+          "ports": [
+            {
+              "key": "http",
+              "containerPort": 3000,
+              "protocol": "http",
+              "public": true
+            }
+          ],
+          "healthcheck": {
+            "type": "exec",
+            "command": "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\"",
+            "gracePeriodSeconds": 90,
+            "intervalSeconds": 10,
+            "timeoutSeconds": 5,
+            "retries": 3
+          }
+        }
+      }
+    }
+  ],
+  "endpoints": [
+    {
+      "key": "http",
+      "service": "web",
+      "port": "http",
+      "protocol": "http",
+      "public": true
+    }
+  ],
+  "ui": {
+    "entrypoint": {
+      "endpoint": "http",
+      "path": "/"
+    },
+    "category": "Games",
+    "icon": "gamepad-2",
+    "navigation": [
+      {
+        "label": "Play",
+        "path": "/",
+        "endpoint": "http",
+        "iconAsset": "assets/icon.svg"
+      }
+    ]
+  },
+  "data": {
+    "enabled": true,
+    "targets": [
+      {
+        "runtime": "dev",
+        "service": "web",
+        "containerPath": "/app/data",
+        "environment": "HOSTY_APP_DATA_DIR"
+      }
+    ]
+  },
+  "settings": [
+    {
+      "key": "OPENAI_API_KEY",
+      "type": "string",
+      "secret": true,
+      "required": false,
+      "label": "OpenAI API key",
+      "description": "Project key with GPT-Live access. Used only on the app server."
+    }
+  ],
+  "description": "Голосовые подсказки для игр без спойлеров",
+  "source": {
+    "type": "git",
+    "repository": "https://github.com/alex-de-haas/game-guide.git",
+    "branch": "main",
+    "commit": "4be282626b5889145ed4121ca2fccf440a3c14d0"
+  },
+  "catalogMetadata": {
+    "publisher": {
+      "name": "Haas",
+      "url": "https://github.com/alex-de-haas"
+    },
+    "category": "Games",
+    "tags": [
+      "voice",
+      "walkthrough",
+      "spoiler-free"
+    ],
+    "icon": "assets/icon.svg",
+    "summary": "A voice companion for game walkthroughs with spoiler-safe hints.",
+    "descriptionFile": "docs/store.md",
+    "links": {
+      "website": "https://github.com/alex-de-haas/game-guide"
+    }
+  }
+}
