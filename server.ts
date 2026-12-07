@@ -10,6 +10,7 @@ import { readAppCredential, resolveAppSession, getAppRecoveryParams, exchangeLau
 import { connectLive, liveRequest } from "./live.mjs";
 
 const lastRequests = new Map<string, number>();
+const production = process.env.NODE_ENV === "production";
 // Before-paint chrome, launch-mode and theme bootstraps from the SDK, so the first paint already
 // follows the shell's theme and navigation policy.
 const bootstrap = [chromeBootstrapScript(), launchModeBootstrapScript, themeBootstrapScript]
@@ -50,9 +51,11 @@ createServer(async (request, response) => {
         const html = await readFile(new URL("./index.html", import.meta.url), "utf8");
         response.end(html.replace("<!--hosty-bootstrap-->", () => bootstrap)); return;
       }
-      const result = await build({ entryPoints: ["client.tsx"], bundle: true, write: false, format: "esm", jsx: "automatic", define: { "process.env.NODE_ENV": '"development"' } });
+      const client = production
+        ? await readFile(new URL("./dist/client.js", import.meta.url))
+        : (await build({ entryPoints: ["client.tsx"], bundle: true, write: false, format: "esm", jsx: "automatic", define: { "process.env.NODE_ENV": '"development"' } })).outputFiles[0].contents;
       response.setHeader("content-type", "text/javascript; charset=utf-8");
-      response.end(result.outputFiles[0].contents); return;
+      response.end(client); return;
     }
     if (request.method === "POST") {
       const origin = request.headers.origin;

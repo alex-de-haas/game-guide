@@ -1,0 +1,13 @@
+**
+!Dockerfile
+!package.json
+!package-lock.json
+!auth.ts
+!client.tsx
+!index.html
+!live.mjs
+!manifest.json
+!server.ts
+!styles.css
+!assets/
+!assets/**
