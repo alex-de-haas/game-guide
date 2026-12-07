@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseProfile, liveRequest, connectLive, withDefaultProfiles } from "./live.mjs";
+import { parseProfile, liveRequest, connectLive, withDefaultProfiles, removedDefaults } from "./live.mjs";
 const sdp = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n";
 test("profile is bounded; spoilers default off", () => {
   assert.throws(() => parseProfile({ title: " " }));
@@ -36,4 +36,12 @@ test("Starfield is a spoiler-safe preset and custom profiles remain unchanged", 
   assert.deepEqual(withDefaultProfiles(saved).map(p => [p.title, p.notes]).slice(0, 1), [["Subnautica 2", "My save"]]);
   assert.equal(withDefaultProfiles(saved).filter(p => p.title === "Subnautica 2").length, 1);
   assert.equal(withDefaultProfiles(saved)[1].title, "Starfield");
+});
+
+test("deleted presets stay deleted while other presets still appear", () => {
+  assert.deepEqual(withDefaultProfiles([], ["STARFIELD "]).map(p => p.title), ["Subnautica 2"]);
+  assert.deepEqual(withDefaultProfiles([], ["starfield", "subnautica 2"]), []);
+  assert.deepEqual(withDefaultProfiles([{ title: "Elden Ring" }], ["starfield"]).map(p => p.title), ["Elden Ring", "Subnautica 2"]);
+  assert.deepEqual(removedDefaults(["Starfield", "starfield", "Elden Ring", 7, null]), ["starfield"]);
+  assert.deepEqual(removedDefaults("starfield"), []);
 });

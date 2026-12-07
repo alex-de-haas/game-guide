@@ -9,13 +9,19 @@ const defaults = [
   { title: "Starfield", platform: "", notes: "Ask for the exact mission and current objective if unclear. Distinguish the base game, expansions, and mods only when relevant. Give Russian and original English quest names when useful.", spoilers: false },
   { title: "Subnautica 2", platform: "", notes: "", spoilers: false }
 ];
+export const defaultProfileTitles = defaults.map(profile => profile.title.toLowerCase());
 export const profileLimit = 22;
-export function withDefaultProfiles(saved) {
+/** Normalizes the deleted-preset list: lowercase titles of presets the user removed, so they stay removed. */
+export function removedDefaults(value) {
+  return Array.isArray(value) ? [...new Set(value.filter(title => typeof title === "string").map(title => title.trim().toLowerCase())
+    .filter(title => defaultProfileTitles.includes(title)))] : [];
+}
+export function withDefaultProfiles(saved, removed = []) {
   const profiles = Array.isArray(saved) ? saved.slice(0, profileLimit).flatMap(value => {
     try { return [parseProfile(value)]; } catch { return []; }
   }) : [];
-  const loadedTitles = new Set(profiles.map(profile => profile.title.toLowerCase()));
-  return profiles.concat(defaults.filter(profile => !loadedTitles.has(profile.title.toLowerCase())).map(profile => ({ ...profile })));
+  const skipped = new Set([...profiles.map(profile => profile.title.toLowerCase()), ...removedDefaults(removed)]);
+  return profiles.concat(defaults.filter(profile => !skipped.has(profile.title.toLowerCase())).map(profile => ({ ...profile })));
 }
 export function liveRequest(sdp, rawProfile) {
   const { spoilers, ...profile } = parseProfile(rawProfile);
