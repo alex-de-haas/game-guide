@@ -2,25 +2,53 @@
   "schemaVersion": "app.0.1",
   "id": "com.haas.game-guide",
   "name": "Game Guide",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "runtimeProfiles": [
+    {
+      "key": "docker",
+      "type": "docker",
+      "default": true
+    },
     {
       "key": "dev",
       "type": "docker",
-      "development": true,
-      "default": true
+      "development": true
     }
   ],
-  "defaultRuntime": "dev",
+  "defaultRuntime": "docker",
   "services": [
     {
       "key": "web",
       "runtimes": {
-        "dev": {
+        "docker": {
           "type": "docker",
           "image": {
-            "repository": "node",
-            "tag": "24-bookworm-slim"
+            "repository": "ghcr.io/alex-de-haas/game-guide",
+            "tag": "0.2.1"
+          },
+          "ports": [
+            {
+              "key": "http",
+              "containerPort": 3000,
+              "protocol": "http",
+              "public": true
+            }
+          ],
+          "healthcheck": {
+            "type": "exec",
+            "command": "node -e \"fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\"",
+            "gracePeriodSeconds": 15,
+            "intervalSeconds": 10,
+            "timeoutSeconds": 5,
+            "retries": 3
+          }
+        },
+        "dev": {
+          "type": "docker",
+          "build": {
+            "context": ".",
+            "dockerfile": "Dockerfile.dev",
+            "revision": "1"
           },
           "artifact": "source",
           "sourceMount": {
@@ -83,6 +111,12 @@
     "enabled": true,
     "targets": [
       {
+        "runtime": "docker",
+        "service": "web",
+        "containerPath": "/app/data",
+        "environment": "HOSTY_APP_DATA_DIR"
+      },
+      {
         "runtime": "dev",
         "service": "web",
         "containerPath": "/app/data",
@@ -105,5 +139,19 @@
     "type": "git",
     "repository": "https://github.com/alex-de-haas/game-guide.git",
     "branch": "main"
+  },
+  "catalogMetadata": {
+    "publisher": {
+      "name": "Haas",
+      "url": "https://github.com/alex-de-haas"
+    },
+    "category": "Games",
+    "tags": ["voice", "walkthrough", "spoiler-free"],
+    "icon": "assets/icon.svg",
+    "summary": "A voice companion for game walkthroughs with spoiler-safe hints.",
+    "descriptionFile": "docs/store.md",
+    "links": {
+      "website": "https://github.com/alex-de-haas/game-guide"
+    }
   }
 }

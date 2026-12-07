@@ -12,4 +12,12 @@ The UI uses the Hosty SDK overlay, theme and launch bridges, and the Hosty desig
 
 ## Check
 
-Requires Node.js 24 and npm. Run `npm ci` and `npm test`.
+Requires Node.js 24 and npm. Run `npm ci`, `npm test`, and `npm run build`.
+
+## Release
+
+Pull requests and pushes to `main` run CI. Successful `main` CI triggers **Ready releases** for the exact tested commit. It builds `linux/amd64` and `linux/arm64` images, verifies their provenance and public availability, and then advances the [daily Hosty feed](https://raw.githubusercontent.com/alex-de-haas/game-guide/app-releases/apps/com.haas.game-guide/feeds.json) to the digest-pinned Docker release.
+
+After the first image push, set the `game-guide` container package visibility to **Public** in GitHub Packages. Re-run **Ready releases** if publication was blocked while the image was private. After the daily feed exists, update the Marketplace entry to point to it.
+
+The original preview feed is pinned to the development installation. To move an existing preview installation in place, review an explicit update from the exact daily release manifest with the `docker` runtime selected. After applying it, bind the installation to the daily feed and verify readiness. Hosty keeps the update and the feed switch as separate reviews.

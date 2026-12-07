@@ -1,0 +1,45 @@
+{
+  "schemaVersion": "hosty-publisher.0.1",
+  "metadataBranch": "app-releases",
+  "sourceBranch": "main",
+  "feeds": [
+    {
+      "id": "daily",
+      "label": "Daily",
+      "policy": "validated-source",
+      "default": true
+    }
+  ],
+  "apps": [
+    {
+      "id": "com.haas.game-guide",
+      "manifest": "manifest.json",
+      "profiles": ["docker"],
+      "sourceInputs": ["manifest.json", "Dockerfile.dev", "assets", "docs/store.md"],
+      "sourceReusable": false
+    }
+  ],
+  "images": [
+    {
+      "id": "game-guide",
+      "appId": "com.haas.game-guide",
+      "services": ["web"],
+      "repository": "ghcr.io/alex-de-haas/game-guide",
+      "context": ".",
+      "dockerfile": "Dockerfile",
+      "inputs": [],
+      "platforms": ["linux/amd64", "linux/arm64"],
+      "reusable": false,
+      "toolchain": {
+        "buildkit": "docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc",
+        "contextFormat": "hosty-build-inputs.0.1"
+      },
+      "resolveBases": {
+        "NODE_IMAGE": {
+          "repository": "node",
+          "tag": "24-bookworm-slim"
+        }
+      }
+    }
+  ]
+}

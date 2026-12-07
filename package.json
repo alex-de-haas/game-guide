@@ -1,9 +1,10 @@
 {
   "name": "game-guide",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "scripts": {
+    "build": "esbuild client.tsx --bundle --format=esm --jsx=automatic --minify --outfile=dist/client.js",
     "start": "node --import tsx --watch server.ts",
     "test": "node --test live.test.mjs"
   },
