@@ -17,8 +17,10 @@ export function removedDefaults(value) {
     .filter(title => defaultProfileTitles.includes(title)))] : [];
 }
 export function withDefaultProfiles(saved, removed = []) {
+  // Titles identify profiles (selection, list keys), so a duplicate saved by an older version is dropped.
+  const seen = new Set();
   const profiles = Array.isArray(saved) ? saved.slice(0, profileLimit).flatMap(value => {
-    try { return [parseProfile(value)]; } catch { return []; }
+    try { const profile = parseProfile(value), title = profile.title.toLowerCase(); if (seen.has(title)) return []; seen.add(title); return [profile]; } catch { return []; }
   }) : [];
   const skipped = new Set([...profiles.map(profile => profile.title.toLowerCase()), ...removedDefaults(removed)]);
   return profiles.concat(defaults.filter(profile => !skipped.has(profile.title.toLowerCase())).map(profile => ({ ...profile })));

@@ -135,8 +135,8 @@ button:disabled { cursor: default; }
 
 .orb[data-state="ready"] .core, .orb[data-state="loading"] .core { animation: breathe 3.6s ease-in-out infinite; }
 .orb[data-state="ready"] .r1 { animation: ripple 3.6s ease-out infinite; }
-.orb[data-state="disabled"], .orb[data-state="loading"], .orb[data-state="empty"] { --c1: var(--secondary); --c2: var(--muted); --c3: var(--input); --glow: transparent; }
-.orb[data-state="disabled"] .core, .orb[data-state="empty"] .core { color: var(--muted-foreground); }
+.orb[data-state="disabled"], .orb[data-state="unavailable"], .orb[data-state="loading"], .orb[data-state="empty"] { --c1: var(--secondary); --c2: var(--muted); --c3: var(--input); --glow: transparent; }
+.orb[data-state="disabled"] .core, .orb[data-state="unavailable"] .core, .orb[data-state="empty"] .core { color: var(--muted-foreground); }
 .orb[data-state="empty"] .core { border: 2px dashed var(--input); }
 .orb[data-state="empty"]:hover .core { color: var(--foreground); border-color: var(--brand); }
 .orb[data-state="connecting"] .spinner { opacity: 1; animation: spin 1s linear infinite; }

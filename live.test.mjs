@@ -45,3 +45,8 @@ test("deleted presets stay deleted while other presets still appear", () => {
   assert.deepEqual(removedDefaults(["Starfield", "starfield", "Elden Ring", 7, null]), ["starfield"]);
   assert.deepEqual(removedDefaults("starfield"), []);
 });
+
+test("duplicate saved titles keep only the first profile", () => {
+  const saved = [{ title: "Elden Ring", notes: "first" }, { title: "elden ring", notes: "second" }];
+  assert.deepEqual(withDefaultProfiles(saved).filter(p => p.title.toLowerCase() === "elden ring").map(p => p.notes), ["first"]);
+});

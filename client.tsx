@@ -53,6 +53,7 @@ function App() {
   const [storage, setStorage] = useState("");
   const [configured, setConfigured] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [profiles, setProfiles] = useState<Profile[]>(() => withDefaultProfiles([]));
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>("idle");
@@ -67,6 +68,8 @@ function App() {
   const orb = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const picker = useRef<HTMLDivElement>(null);
+  const titleInput = useRef<HTMLInputElement>(null);
+  const pressedBackdrop = useRef(false);
   const connection = useRef<Connection | null>(null);
   const profile: Profile | undefined = profiles[index] ?? profiles[0];
 
@@ -90,16 +93,17 @@ function App() {
       const cfg = await r.json();
       if (!mounted) return;
       const key = "game-guide:profiles:v1:" + cfg.userId;
-      let saved: unknown, deleted: string[] = [];
+      // Storage can be blocked (for example third-party storage in an embedded frame); fall back to presets.
+      let saved: unknown, deleted: string[] = [], selected: string | null = null;
       try { saved = JSON.parse(localStorage.getItem(key) || "[]"); } catch {}
       try { deleted = removedDefaults(JSON.parse(localStorage.getItem(key + ":removed") || "[]")); } catch {}
+      try { selected = localStorage.getItem(key + ":selected"); } catch {}
       const available: Profile[] = withDefaultProfiles(saved, deleted);
       setRemoved(deleted);
-      const selected = localStorage.getItem(key + ":selected");
       const found = available.findIndex(p => p.title === selected);
       setProfiles(available); setIndex(found < 0 ? 0 : found);
       setStorage(key); setConfigured(cfg.voiceReady === true); setLoaded(true);
-    }).catch(e => { if (mounted) { setLoaded(true); setNotice({ tone: "error", text: e.message }); } });
+    }).catch(() => { if (mounted) { setLoaded(true); setLoadFailed(true); } });
     return () => { mounted = false; clean(); };
   }, []);
 
@@ -145,13 +149,15 @@ function App() {
   }
   function choose(i: number) {
     setMenuOpen(false);
-    persist(profiles, i);
+    setIndex(i);
+    // Only the selection is stored; untouched presets stay presets so later app versions can update them.
+    try { if (storage) localStorage.setItem(storage + ":selected", profiles[i]?.title ?? ""); } catch {}
   }
   function openEditor(i: number) {
     if (i < 0 && profiles.length >= profileLimit) { setNotice({ tone: "error", text: "Достигнут лимит профилей." }); return; }
     setMenuOpen(false);
     setEditing({ index: i, draft: i < 0 ? { ...blank } : { ...profiles[i] }, error: "" });
-    requestAnimationFrame(() => dialog.current?.showModal());
+    requestAnimationFrame(() => { dialog.current?.showModal(); titleInput.current?.focus(); });
   }
   function closeEditor() { dialog.current?.close(); }
   function submitEditor(e: FormEvent) {
@@ -198,8 +204,11 @@ function App() {
       const chosen = parseProfile(profile);
       const context = new AudioContext();
       void context.resume().catch(() => {});
-      const pc = new RTCPeerConnection();
-      const events = pc.createDataChannel("oai-events");
+      let opened: RTCPeerConnection | undefined;
+      const { pc, events } = (() => {
+        try { opened = new RTCPeerConnection(); return { pc: opened, events: opened.createDataChannel("oai-events") }; }
+        catch (e) { opened?.close(); void context.close().catch(() => {}); throw e; }
+      })();
       const current: Connection = { pc, events, audio: context };
       attempt = current;
       connection.current = current;
@@ -255,10 +264,11 @@ function App() {
     current.timer = window.setTimeout(() => clean("Разговор завершён."), 12000);
   }
 
-  const state = !loaded ? "loading" : phase === "idle" ? (!profile ? "empty" : configured ? "ready" : "disabled")
+  const state = !loaded ? "loading" : loadFailed ? "unavailable" : phase === "idle" ? (!profile ? "empty" : configured ? "ready" : "disabled")
     : phase === "live" ? (speaker === "assistant" ? "speaking" : "listening") : phase;
   const caption = {
     loading: ["Загрузка…", ""],
+    unavailable: ["Приложение недоступно", "Не удалось загрузить настройки. Обнови страницу."],
     empty: ["Добавь игру", "Создай профиль игры, и гид будет знать, о чём речь."],
     disabled: ["Голос не настроен", "Администратору нужно добавить ключ OpenAI API в настройках приложения."],
     ready: ["Нажми, чтобы поговорить", "Расскажи, где застрял, — подскажу без спойлеров."],
@@ -308,7 +318,7 @@ function App() {
 
     <main className="stage">
       <button ref={orb} type="button" className="orb" data-state={state}
-        disabled={state === "loading" || state === "disabled" || state === "stopping"}
+        disabled={state === "loading" || state === "unavailable" || state === "disabled" || state === "stopping"}
         aria-label={state === "empty" ? "Добавить профиль" : phase === "idle" ? "Начать разговор" : phase === "connecting" ? "Отменить подключение" : "Завершить разговор"}
         onClick={state === "empty" ? () => openEditor(-1) : phase === "idle" ? start : stop}>
         <span className="halo" aria-hidden /><span className="ring r1" aria-hidden /><span className="ring r2" aria-hidden /><span className="ring r3" aria-hidden />
@@ -317,7 +327,7 @@ function App() {
           {state === "listening" || state === "speaking" || state === "stopping"
             ? <span className="bars">{[0.55, 0.85, 1, 0.85, 0.55].map((k, i) => <i key={i} style={{ "--k": k, "--d": i } as React.CSSProperties} />)}</span>
             : state === "empty" ? <Plus size={56} strokeWidth={1.75} />
-            : state === "disabled" ? <MicOff size={56} strokeWidth={1.75} /> : <Mic size={56} strokeWidth={1.75} />}
+            : state === "disabled" || state === "unavailable" ? <MicOff size={56} strokeWidth={1.75} /> : <Mic size={56} strokeWidth={1.75} />}
         </span>
       </button>
       <div className="caption" aria-live="polite">
@@ -331,14 +341,16 @@ function App() {
 
     <footer className="footnote">Звук передаётся в OpenAI только во время разговора. Приложение не записывает звук и не хранит стенограммы. Профили хранятся в этом браузере.</footer>
 
-    <dialog ref={dialog} className="dialog" onClose={() => setEditing(null)} onClick={e => { if (e.target === dialog.current) closeEditor(); }}>
+    <dialog ref={dialog} className="dialog" onClose={() => setEditing(null)}
+      onPointerDown={e => { pressedBackdrop.current = e.target === dialog.current; }}
+      onClick={e => { if (pressedBackdrop.current && e.target === dialog.current) closeEditor(); pressedBackdrop.current = false; }}>
       {editing ? <form onSubmit={submitEditor} noValidate>
         <div className="dialog-head">
           <h2>{editing.index < 0 ? "Новый профиль" : "Профиль игры"}</h2>
           <button type="button" className="icon-button ghost" aria-label="Закрыть" onClick={closeEditor}><X size={18} /></button>
         </div>
         <label className="field"><span>Игра или тема</span>
-          <input autoFocus value={editing.draft.title} maxLength={100} placeholder="Например, Elden Ring" onChange={e => setEditing({ ...editing, error: "", draft: { ...editing.draft, title: e.target.value } })} /></label>
+          <input ref={titleInput} value={editing.draft.title} maxLength={100} placeholder="Например, Elden Ring" onChange={e => setEditing({ ...editing, error: "", draft: { ...editing.draft, title: e.target.value } })} /></label>
         <label className="field"><span>Платформа или версия <em>необязательно</em></span>
           <input value={editing.draft.platform} maxLength={60} placeholder="PC, PS5, патч 1.12…" onChange={e => setEditing({ ...editing, draft: { ...editing.draft, platform: e.target.value } })} /></label>
         <label className="field"><span>Контекст для гида <em>необязательно</em></span>

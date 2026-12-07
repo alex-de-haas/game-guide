@@ -15,7 +15,7 @@ const lastRequests = new Map<string, number>();
 const bootstrap = [chromeBootstrapScript(), launchModeBootstrapScript, themeBootstrapScript]
   .map(script => "<script>" + script.replace(/<\/script/gi, "<\\/script") + "</script>").join("");
 // Fixed static files only: the app icon and the IBM Plex fonts shipped with the SDK (also used by its chrome).
-const sdkAssets = new URL("./node_modules/@hosty-sdk/app/dist/assets/", import.meta.url);
+const sdkAssets = new URL("./assets/", import.meta.resolve("@hosty-sdk/app"));
 const assets = new Map<string, [URL, string]>([
   ["/assets/icon.svg", [new URL("./assets/icon.svg", import.meta.url), "image/svg+xml"]],
   ["/styles.css", [new URL("./styles.css", import.meta.url), "text/css; charset=utf-8"]],
@@ -40,7 +40,7 @@ createServer(async (request, response) => {
     if (request.method === "GET" && url.pathname === "/healthz") return send(200, { status: "ok" });
     const asset = request.method === "GET" ? assets.get(url.pathname) : undefined;
     if (asset) {
-      response.writeHead(200, { "content-type": asset[1], "cache-control": asset[1] === "font/woff2" ? "public, max-age=604800, immutable" : "no-cache" });
+      response.writeHead(200, { "content-type": asset[1], "cache-control": asset[1] === "font/woff2" ? "public, max-age=86400" : "no-cache" });
       response.end(await readFile(asset[0])); return;
     }
     if (request.method === "GET" && ["/", "/client.js"].includes(url.pathname)) {
@@ -48,7 +48,7 @@ createServer(async (request, response) => {
       if (url.pathname === "/") {
         response.setHeader("content-type", "text/html; charset=utf-8");
         const html = await readFile(new URL("./index.html", import.meta.url), "utf8");
-        response.end(html.replace("<!--hosty-bootstrap-->", bootstrap)); return;
+        response.end(html.replace("<!--hosty-bootstrap-->", () => bootstrap)); return;
       }
       const result = await build({ entryPoints: ["client.tsx"], bundle: true, write: false, format: "esm", jsx: "automatic", define: { "process.env.NODE_ENV": '"development"' } });
       response.setHeader("content-type", "text/javascript; charset=utf-8");
