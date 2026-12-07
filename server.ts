@@ -3,11 +3,25 @@ import { readFile } from "node:fs/promises";
 import { build } from "esbuild";
 import { createHostySessionResponse } from "@hosty-sdk/app/session/server";
 import { createHostyUiResponse } from "@hosty-sdk/app/ui/server";
+import { chromeBootstrapScript, launchModeBootstrapScript } from "@hosty-sdk/app";
+import { themeBootstrapScript } from "@hosty-sdk/app/theme";
 import { readAppCredential, resolveAppSession, getAppRecoveryParams, exchangeLaunchCode } from "./auth.js";
 
 import { connectLive, liveRequest } from "./live.mjs";
 
 const lastRequests = new Map<string, number>();
+// Before-paint chrome, launch-mode and theme bootstraps from the SDK, so the first paint already
+// follows the shell's theme and navigation policy.
+const bootstrap = [chromeBootstrapScript(), launchModeBootstrapScript, themeBootstrapScript]
+  .map(script => "<script>" + script.replace(/<\/script/gi, "<\\/script") + "</script>").join("");
+// Fixed static files only: the app icon and the IBM Plex fonts shipped with the SDK (also used by its chrome).
+const sdkAssets = new URL("./assets/", import.meta.resolve("@hosty-sdk/app"));
+const assets = new Map<string, [URL, string]>([
+  ["/assets/icon.svg", [new URL("./assets/icon.svg", import.meta.url), "image/svg+xml"]],
+  ["/styles.css", [new URL("./styles.css", import.meta.url), "text/css; charset=utf-8"]],
+  ...["plex-sans-latin", "plex-sans-latin-ext", "plex-sans-cyrillic", "jetbrains-mono-latin", "jetbrains-mono-latin-ext", "jetbrains-mono-cyrillic"]
+    .map(name => ["/assets/" + name + ".woff2", [new URL(name + ".woff2", sdkAssets), "font/woff2"]] as [string, [URL, string]]),
+]);
 async function body(request: IncomingMessage, maxBytes = 65536) {
   let text = "";
   for await (const chunk of request) {
@@ -24,11 +38,17 @@ createServer(async (request, response) => {
   };
   try {
     if (request.method === "GET" && url.pathname === "/healthz") return send(200, { status: "ok" });
+    const asset = request.method === "GET" ? assets.get(url.pathname) : undefined;
+    if (asset) {
+      response.writeHead(200, { "content-type": asset[1], "cache-control": asset[1] === "font/woff2" ? "public, max-age=86400" : "no-cache" });
+      response.end(await readFile(asset[0])); return;
+    }
     if (request.method === "GET" && ["/", "/client.js"].includes(url.pathname)) {
       response.setHeader("cache-control", "no-store");
       if (url.pathname === "/") {
         response.setHeader("content-type", "text/html; charset=utf-8");
-        response.end(await readFile(new URL("./index.html", import.meta.url))); return;
+        const html = await readFile(new URL("./index.html", import.meta.url), "utf8");
+        response.end(html.replace("<!--hosty-bootstrap-->", () => bootstrap)); return;
       }
       const result = await build({ entryPoints: ["client.tsx"], bundle: true, write: false, format: "esm", jsx: "automatic", define: { "process.env.NODE_ENV": '"development"' } });
       response.setHeader("content-type", "text/javascript; charset=utf-8");

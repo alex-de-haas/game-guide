@@ -2,7 +2,7 @@
   "schemaVersion": "app.0.1",
   "id": "com.haas.game-guide",
   "name": "Game Guide",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "runtimeProfiles": [
     {
       "key": "dev",
