@@ -78,7 +78,12 @@ jobs:
           mkdir -p scripts
           printf '\n/.hosty-publisher/\n/scripts/releases\n' >> .git/info/exclude
           ln -s ../.hosty-publisher/scripts/releases scripts/releases
-          node scripts/releases/prepare.mjs
+          node .hosty-publisher/scripts/releases/prepare.mjs
+          test -s release-plan/release-plan.json
+          test -s release-plan/contexts.tar
+          grep -q '^images=' "$GITHUB_OUTPUT"
+          grep -q '^native-images=' "$GITHUB_OUTPUT"
+          grep -qxE 'has-images=(true|false)' "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: release-plan
@@ -87,6 +92,7 @@ jobs:
             release-plan/*.inputs.json
             release-plan/contexts.tar
           include-hidden-files: true
+          if-no-files-found: error
 
   image-build:
     needs: prepare
