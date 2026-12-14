@@ -275,7 +275,8 @@ function App() {
     speaking: ["Гид отвечает", "Можно перебить — просто начни говорить."],
     stopping: ["Завершаю…", ""],
   }[state];
-  const locked = !storage || phase !== "idle";
+  // Profiles stay editable in memory even when browser storage is unavailable.
+  const locked = !loaded || loadFailed || phase !== "idle";
 
   return <div className="app">
     <header className="topbar">
