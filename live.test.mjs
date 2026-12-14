@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseProfile, liveRequest, connectLive, withDefaultProfiles, removedDefaults } from "./live.mjs";
+import { parseProfile, liveRequest, connectLive, withDefaultProfiles, removedDefaults, readProfiles, saveProfiles } from "./live.mjs";
 const sdp = "v=0\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\n";
 test("profile is bounded; spoilers default off", () => {
   assert.throws(() => parseProfile({ title: " " }));
@@ -49,4 +49,25 @@ test("deleted presets stay deleted while other presets still appear", () => {
 test("duplicate saved titles keep only the first profile", () => {
   const saved = [{ title: "Elden Ring", notes: "first" }, { title: "elden ring", notes: "second" }];
   assert.deepEqual(withDefaultProfiles(saved).filter(p => p.title.toLowerCase() === "elden ring").map(p => p.notes), ["first"]);
+});
+
+test("legacy profiles migrate in one write and a quota error leaves the previous snapshot readable", () => {
+  const values = new Map([["u", '[{"title":"Test"}]'], ["u:selected","Test"], ["u:removed",'["starfield"]']]);
+  let writes = 0;
+  const store = () => ({ getItem: key => values.get(key), setItem(key, value) { writes++; values.set(key, value); } });
+  const old = readProfiles("u", store);
+  assert.deepEqual(old, { profiles: [{ title: "Test" }], selected: "Test", removed: ["starfield"] });
+  assert.equal(saveProfiles("u", old.profiles, "Test", old.removed, store), true);
+  assert.equal(writes, 1);
+  assert.equal(saveProfiles("u", [], "", [], () => ({ setItem() { throw Error("quota"); } })), false);
+  assert.deepEqual(readProfiles("u", store), old);
+  assert.equal(readProfiles("u2", () => { throw Error("blocked"); }).unavailable, true);
+});
+
+test("an unreadable or newer snapshot cannot be replaced with stale legacy profiles", () => {
+  for (const raw of ["{", '{"version":3,"profiles":[]}']) {
+    const saved = readProfiles("u", () => ({ getItem: key => key === "u:snapshot" ? raw : '[{"title":"old"}]' }));
+    assert.equal(saved.unavailable, true);
+    assert.deepEqual(saved.profiles, []);
+  }
 });

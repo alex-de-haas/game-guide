@@ -2,7 +2,7 @@
   "schemaVersion": "app.0.1",
   "id": "com.haas.game-guide",
   "name": "Game Guide",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "runtimeProfiles": [
     {
       "key": "docker",
@@ -24,7 +24,7 @@
           "type": "docker",
           "image": {
             "repository": "ghcr.io/alex-de-haas/game-guide",
-            "tag": "0.2.1"
+            "tag": "0.2.2"
           },
           "ports": [
             {
