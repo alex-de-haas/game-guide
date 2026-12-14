@@ -58,3 +58,30 @@ export async function connectLive(payload, apiKey, send = fetch) {
   if (typeof data.transport?.sdp !== "string" || !data.transport.sdp.startsWith("v=0")) return { status: 502 };
   return { status: 201, sdp: data.transport.sdp };
 }
+
+// Keep each user's selection, profiles and removed presets in a single atomic write.
+// Preserve the three legacy keys until a successful write creates the new snapshot.
+export function readProfiles(key, storage = () => window.localStorage) {
+  const unavailable = { profiles: [], removed: [], selected: null, unavailable: true };
+  try {
+    const store = storage();
+    const raw = store.getItem(key + ":snapshot");
+    if (raw != null) {
+      const snapshot = JSON.parse(raw);
+      if (snapshot?.version !== 2 || !Array.isArray(snapshot.profiles)) return unavailable;
+      return { profiles: snapshot.profiles, removed: removedDefaults(snapshot.removed), selected: snapshot.selected };
+    }
+    return { profiles: JSON.parse(store.getItem(key) ?? "[]"),
+      removed: removedDefaults(JSON.parse(store.getItem(key + ":removed") ?? "[]")), selected: store.getItem(key + ":selected") };
+  } catch {
+    // A failed read must never turn a selection change into an overwrite with presets.
+    return unavailable;
+  }
+}
+
+export function saveProfiles(key, profiles, selected, removed, storage = () => window.localStorage) {
+  try {
+    storage().setItem(key + ":snapshot", JSON.stringify({ version: 2, profiles, selected, removed }));
+    return true;
+  } catch { return false; }
+}

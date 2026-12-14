@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { HostLaunchBridge, HostThemeBridge, HostyOverlay } from "@hosty-sdk/app/react";
 import { appFetch } from "@hosty-sdk/app/browser-auth";
 import { Check, ChevronDown, Gamepad2, Mic, MicOff, Pencil, Plus, Trash2, Volume2, X } from "lucide-react";
-import { defaultProfileTitles, parseProfile, profileLimit, removedDefaults, withDefaultProfiles } from "./live.mjs";
+import { defaultProfileTitles, parseProfile, profileLimit, readProfiles, saveProfiles, withDefaultProfiles } from "./live.mjs";
 
 type Profile = { title: string; platform: string; notes: string; spoilers: boolean };
 type Phase = "idle" | "connecting" | "live" | "stopping";
@@ -94,15 +94,14 @@ function App() {
       if (!mounted) return;
       const key = "game-guide:profiles:v1:" + cfg.userId;
       // Storage can be blocked (for example third-party storage in an embedded frame); fall back to presets.
-      let saved: unknown, deleted: string[] = [], selected: string | null = null;
-      try { saved = JSON.parse(localStorage.getItem(key) || "[]"); } catch {}
-      try { deleted = removedDefaults(JSON.parse(localStorage.getItem(key + ":removed") || "[]")); } catch {}
-      try { selected = localStorage.getItem(key + ":selected"); } catch {}
+      const { profiles: saved, removed: deleted, selected, unavailable } = readProfiles(key);
       const available: Profile[] = withDefaultProfiles(saved, deleted);
       setRemoved(deleted);
       const found = available.findIndex(p => p.title === selected);
       setProfiles(available); setIndex(found < 0 ? 0 : found);
-      setStorage(key); setConfigured(cfg.voiceReady === true); setLoaded(true);
+      if (unavailable) setNotice({ tone: "error", text: "Не удалось прочитать профили. Изменения будут действовать только до перезагрузки." });
+      else setStorage(key);
+      setConfigured(cfg.voiceReady === true); setLoaded(true);
     }).catch(() => { if (mounted) { setLoaded(true); setLoadFailed(true); } });
     return () => { mounted = false; clean(); };
   }, []);
@@ -140,18 +139,17 @@ function App() {
 
   function persist(next: Profile[], selected: number, deleted = removed) {
     setProfiles(next); setIndex(Math.max(0, selected)); setRemoved(deleted);
-    if (!storage) return;
-    try {
-      localStorage.setItem(storage, JSON.stringify(next));
-      localStorage.setItem(storage + ":selected", next[selected]?.title ?? "");
-      localStorage.setItem(storage + ":removed", JSON.stringify(deleted));
-    } catch { setNotice({ tone: "error", text: "Браузер не дал сохранить профили." }); }
+    const saved = storage && saveProfiles(storage, next, next[selected]?.title ?? "", deleted);
+    setNotice(saved ? null : { tone: "error", text: "Изменения действуют только до перезагрузки. Браузер не дал сохранить профили." });
+    return saved;
   }
   function choose(i: number) {
     setMenuOpen(false);
     setIndex(i);
-    // Only the selection is stored; untouched presets stay presets so later app versions can update them.
-    try { if (storage) localStorage.setItem(storage + ":selected", profiles[i]?.title ?? ""); } catch {}
+    if (!storage) return;
+    const saved = readProfiles(storage);
+    if (saved.unavailable || !saveProfiles(storage, saved.profiles, profiles[i]?.title ?? "", saved.removed))
+      setNotice({ tone: "error", text: "Браузер не дал сохранить выбор игры." });
   }
   function openEditor(i: number) {
     if (i < 0 && profiles.length >= profileLimit) { setNotice({ tone: "error", text: "Достигнут лимит профилей." }); return; }
@@ -183,9 +181,9 @@ function App() {
     if (!gone || phase !== "idle") return;
     const next = profiles.filter((_, i) => i !== target);
     const selected = target === index ? 0 : target < index ? index - 1 : index;
-    persist(next, Math.min(selected, next.length - 1), isDefault(gone.title) ? [...new Set([...removed, gone.title.toLowerCase()])] : removed);
+    const saved = persist(next, Math.min(selected, next.length - 1), isDefault(gone.title) ? [...new Set([...removed, gone.title.toLowerCase()])] : removed);
     setConfirmDelete(null);
-    setNotice({ tone: "info", text: "Профиль «" + gone.title + "» удалён." });
+    if (saved) setNotice({ tone: "info", text: "Профиль «" + gone.title + "» удалён." });
   }
   function removeFromEditor() {
     if (!editing || editing.index < 0) return;
@@ -277,7 +275,8 @@ function App() {
     speaking: ["Гид отвечает", "Можно перебить — просто начни говорить."],
     stopping: ["Завершаю…", ""],
   }[state];
-  const locked = !storage || phase !== "idle";
+  // Profiles stay editable in memory even when browser storage is unavailable.
+  const locked = !loaded || loadFailed || phase !== "idle";
 
   return <div className="app">
     <header className="topbar">
