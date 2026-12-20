@@ -2,7 +2,7 @@
   "schemaVersion": "app.0.1",
   "id": "com.haas.game-guide",
   "name": "Game Guide",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "runtimeProfiles": [
     {
       "key": "docker",
@@ -24,7 +24,7 @@
           "type": "docker",
           "image": {
             "repository": "ghcr.io/alex-de-haas/game-guide",
-            "tag": "0.2.2"
+            "tag": "0.3.0"
           },
           "ports": [
             {
@@ -124,16 +124,7 @@
       }
     ]
   },
-  "settings": [
-    {
-      "key": "OPENAI_API_KEY",
-      "type": "string",
-      "secret": true,
-      "required": false,
-      "label": "OpenAI API key",
-      "description": "Project key with GPT-Live access. Used only on the app server."
-    }
-  ],
+  "optionalCorePermissions": ["providers.live"],
   "description": "Голосовые подсказки для игр без спойлеров",
   "source": {
     "type": "git",

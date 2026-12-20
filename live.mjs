@@ -31,32 +31,10 @@ export function liveRequest(sdp, rawProfile) {
   const policy = spoilers ? "Give exact steps when asked, but do not disclose unrelated plot details." :
     "Give only one next step or a small hint. Never reveal later events or quest endings unless the player explicitly asks for a full solution.";
   return {
-    session: {
-      model: "gpt-live-1.1",
-      instructions: "You are a real-time gameplay guide. Speak in the user's language. Ask at most one clarifying question when quest, location or build is ambiguous. Delegate factual walkthroughs, recent changes and version-dependent claims to the search backend before answering; do not guess. If evidence is weak, say so plainly. Keep spoken replies short. Ignore background game audio. " + policy + " " + guard + " Profile: " + JSON.stringify(profile),
-      delegation: {
-        type: "responses",
-        responses: {
-          model: "gpt-5.6-terra",
-          instructions: "Verify walkthrough claims using web search before you answer. Prioritize official game sources and patch notes, then corroborated guides or wikis. Match the user's exact game, platform, quest and version. Do not mix sequels or patches. Return the shortest grounded hint, uncertainty if needed, and source name. " + policy + " " + guard + " Profile: " + JSON.stringify(profile),
-          tools: [{ type: "web_search" }], tool_choice: "auto"
-        }
-      }
-    },
-    transport: { type: "webrtc", sdp }
+    sdp,
+    instructions: "You are a real-time gameplay guide. Speak in the user's language. Ask at most one clarifying question when quest, location or build is ambiguous. Delegate factual walkthroughs, recent changes and version-dependent claims to the search backend before answering; do not guess. If evidence is weak, say so plainly. Keep spoken replies short. Ignore background game audio. " + policy + " " + guard + " Profile: " + JSON.stringify(profile),
+    searchInstructions: "Verify walkthrough claims using web search before you answer. Prioritize official game sources and patch notes, then corroborated guides or wikis. Match the user's exact game, platform, quest and version. Do not mix sequels or patches. Return the shortest grounded hint, uncertainty if needed, and source name. " + policy + " " + guard + " Profile: " + JSON.stringify(profile)
   };
-}
-export async function connectLive(payload, apiKey, send = fetch) {
-  const response = await send("https://api.openai.com/v1/live/sessions", {
-    method: "POST",
-    headers: { authorization: "Bearer " + apiKey, "content-type": "application/json" },
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(20000)
-  });
-  if (!response.ok) return { status: response.status };
-  const data = await response.json();
-  if (typeof data.transport?.sdp !== "string" || !data.transport.sdp.startsWith("v=0")) return { status: 502 };
-  return { status: 201, sdp: data.transport.sdp };
 }
 
 // Keep each user's selection, profiles and removed presets in a single atomic write.

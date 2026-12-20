@@ -7,7 +7,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 
-COPY auth.ts client.tsx index.html live.mjs manifest.json server.ts styles.css ./
+COPY auth.ts client.tsx index.html live.mjs provider.mjs manifest.json server.ts styles.css ./
 COPY assets/ ./assets/
 RUN npm run build
 

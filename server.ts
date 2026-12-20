@@ -7,7 +7,8 @@ import { chromeBootstrapScript, launchModeBootstrapScript } from "@hosty-sdk/app
 import { themeBootstrapScript } from "@hosty-sdk/app/theme";
 import { readAppCredential, resolveAppSession, getAppRecoveryParams, exchangeLaunchCode } from "./auth.js";
 
-import { connectLive, liveRequest } from "./live.mjs";
+import { liveRequest } from "./live.mjs";
+import { connectLive, voiceReady } from "./provider.mjs";
 
 const lastRequests = new Map<string, number>();
 const production = process.env.NODE_ENV === "production";
@@ -86,8 +87,6 @@ createServer(async (request, response) => {
     }
     if (session.status !== "active") return send(session.status === "forbidden" ? 403 : session.status === "unavailable" || session.status === "misconfigured" ? 503 : 401, { status: session.status });
     if (request.method === "POST" && url.pathname === "/api/live") {
-      const key = process.env.OPENAI_API_KEY?.trim();
-      if (!key) return send(503, { message: "На сервере нужен ключ OpenAI API." });
       let payload;
       try {
         const input = await body(request);
@@ -101,16 +100,16 @@ createServer(async (request, response) => {
       if (lastRequests.has(user)) return send(429, { message: "Подожди несколько секунд перед повтором." });
       lastRequests.set(user, now);
       try {
-        const result = await connectLive(payload, key);
+        const result = await connectLive(payload);
         if (result.status === 201) return send(201, { sdp: result.sdp });
-        if (result.status === 401 || result.status === 403) return send(502, { message: "Проверь доступ проекта OpenAI к GPT-Live." });
+        if ([401, 403, 503].includes(result.status)) return send(503, { message: "Проверь разрешение Game Guide на Live и подключение в Codex Provider." });
         if (result.status === 429) return send(429, { message: "OpenAI ограничил запросы. Проверь лимиты проекта." });
-        return send(502, { message: "OpenAI не открыл голосовую сессию." });
-      } catch { return send(502, { message: "Не удалось связаться с OpenAI." }); }
+        return send(502, { message: "Поставщик Live не открыл голосовую сессию." });
+      } catch { return send(502, { message: "Не удалось связаться с поставщиком Live." }); }
     }
     if (request.method === "GET" && url.pathname === "/api/app") {
       const manifest = JSON.parse(await readFile(new URL("./manifest.json", import.meta.url), "utf8"));
-      return send(200, { name: manifest.name, description: manifest.description, userId: session.identity.userId, voiceReady: Boolean(process.env.OPENAI_API_KEY?.trim()) });
+      return send(200, { name: manifest.name, description: manifest.description, userId: session.identity.userId, voiceReady: await voiceReady() });
     }
     send(404, { message: "Not found." });
   } catch { send(503, { message: "Application is unavailable. Check its logs and retry." }); }
