@@ -6,6 +6,7 @@
 !client.tsx
 !index.html
 !live.mjs
+!provider.mjs
 !manifest.json
 !server.ts
 !styles.css

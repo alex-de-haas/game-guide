@@ -4,7 +4,7 @@ A voice walkthrough companion for Hosty, with Starfield and Subnautica 2 presets
 
 ## Use
 
-Install using Hosty and sign in. For voice, add a project key with GPT-Live access to the OpenAI API key setting, then restart Game Guide. Never commit the key. Open the app as a top-level page over HTTPS or localhost and allow microphone access.
+Install using Hosty and sign in. Grant Game Guide the optional `providers.live` permission. Enable Live on one OpenAI API connection in Codex Provider. Keep only one compatible named WebRTC connection enabled. Earlier app keys are ignored and are never copied. Open the app as a top-level page over HTTPS or localhost and allow microphone access.
 
 Pick a game profile from the switcher at the top, or add one with the plus button. Tap the orb in the middle to start talking and tap it again to finish; it pulses with your voice in lime and with the guide's answer in blue. Profiles, removed presets and selection are saved together in the current browser. If storage is blocked, changes last until reload and the app displays a warning. Audio is sent to OpenAI over WebRTC; Game Guide does not record sound or save transcripts. Quest checks use Responses with web search. Source and spoiler guidance is best-effort.
 
